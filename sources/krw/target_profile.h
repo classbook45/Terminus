@@ -1,67 +1,114 @@
-#import <Foundation/Foundation.h>
+#import "target_profile.h"
+#import "krw.h"
 
-NS_ASSUME_NONNULL_BEGIN
+// Exact-build profiles only. A new entry is generated and validated off-device;
+// the app never guesses kernel addresses on an unknown target.
+static const KRWTargetProfile kProfiles[] = {
+    {
+        .identifier = "ipad16,1-24B156",
+        .machine = "iPad16,1",
+        .build = "24B156",
+        .capabilities = KRWCapabilityBootKCRead |
+                        KRWCapabilityBootKCWrite |
+                        KRWCapabilityUnalignedBufferIO |
+                        KRWCapabilityExactRelayRestore |
+                        KRWCapabilityArbitraryMappedRead |
+                        KRWCapabilityArbitraryMappedWrite |
+                        KRWCapabilityCrossQwordIO |
+                        KRWCapabilityCrossPageIO |
+                        KRWCapabilityNeighborPreserving |
+                        KRWCapabilityNoTargetZero |
+                        KRWCapabilityPersistentLifecycle,
+        .staticKernelBase = 0xfffffff00700c000ULL,
+        .imageSize = 0x3fc8000ULL,
+        .traceRingBase = 0xfffffff00af8a670ULL,
+        .traceRingCounter = 0xfffffff00afa2670ULL,
+        .scratchBase = 0xfffffff00af9f670ULL,
+        .scratchSize = 0x3000ULL,
+        .textExecBase = 0xfffffff00a258000ULL,
+        .textExecProbeSize = 0x100000ULL,
+        .hostVMInfo64ControlBase = 0xfffffff00a2632bcULL,
+        .hostVMInfo64DataBase = 0xfffffff00a2632c0ULL,
+        .hostVMInfo64Size = 0x1a0,
+        .bulkReadControlBase = 0xf0ULL,
+        .bulkReadDataBase = 0x29cULL,
+        .bulkReadFlavor = 3,
+        .bulkReadCount = 4,
+        .bulkReadAckControlBase = 0x28ULL,
+        .bulkReadAckDataBase = 0x1a0ULL,
+        .bulkReadAckFlavor = 5,
+        .bulkReadAckCount = 12,
+        .readPostObjectLinkOffset = 0x8,
+        .readSinkLowPlane = 237,
+        .readSinkHighPlane = 238,
+        .hwxCPUSubtype = 4,
+        .readTemplate = "read_s4_template",
+        .readTemplateSize = 65536,
+        .writeTemplate = "write_max_template",
+        .writeTemplateSize = 81920,
+        .writeLowPlane = 239,
+        .writeHighPlane = 240,
+        .exactBindVectorOffset = 0x160,
+        .exactWriteTemplate = "write_exact6_template",
+        .exactWriteTemplateSize = 81920,
+        .zeroTemplate = "zero_s4_template",
+        .zeroTemplateSize = 65536,
+        .zeroMapCount = 1,
+    },
+    {
+        .identifier = "ipad13,18-24A5355q",
+        .machine = "iPad13,18",
+        .build = "24A5355q",
+        .capabilities = KRWCapabilityBootKCRead |
+                        KRWCapabilityBootKCWrite |
+                        KRWCapabilityUnalignedBufferIO |
+                        KRWCapabilityExactRelayRestore |
+                        KRWCapabilityArbitraryMappedRead |
+                        KRWCapabilityArbitraryMappedWrite |
+                        KRWCapabilityCrossQwordIO |
+                        KRWCapabilityCrossPageIO |
+                        KRWCapabilityNeighborPreserving |
+                        KRWCapabilityNoTargetZero |
+                        KRWCapabilityPersistentLifecycle,
+        .staticKernelBase = 0xfffffff00700c000ULL,
+        .imageSize = 0x3fc8000ULL,
+        .traceRingBase = 0xfffffff00af8a670ULL,
+        .traceRingCounter = 0xfffffff00afa2670ULL,
+        .scratchBase = 0xfffffff00af9f670ULL,
+        .scratchSize = 0x3000ULL,
+        .textExecBase = 0xfffffff00a258000ULL,
+        .textExecProbeSize = 0x100000ULL,
+        .hostVMInfo64ControlBase = 0xfffffff00a263364ULL,
+        .hostVMInfo64DataBase = 0xfffffff00a263390ULL,
+        .hostVMInfo64Size = 0x1a0,
+        .bulkReadControlBase = 0xf0ULL,
+        .bulkReadDataBase = 0x29cULL,
+        .bulkReadFlavor = 3,
+        .bulkReadCount = 4,
+        .bulkReadAckControlBase = 0x28ULL,
+        .bulkReadAckDataBase = 0x1a0ULL,
+        .bulkReadAckFlavor = 5,
+        .bulkReadAckCount = 12,
+        .readPostObjectLinkOffset = 0x8,
+        .readSinkLowPlane = 237,
+        .readSinkHighPlane = 238,
+        .hwxCPUSubtype = 4,
+        .readTemplate = "read_s4_template",
+        .readTemplateSize = 65536,
+        .writeTemplate = "write_max_template",
+        .writeTemplateSize = 81920,
+        .writeLowPlane = 239,
+        .writeHighPlane = 240,
+        .exactBindVectorOffset = 0x160,
+        .exactWriteTemplate = "write_exact6_template",
+        .exactWriteTemplateSize = 81920,
+        .zeroTemplate = "zero_s4_template",
+        .zeroTemplateSize = 65536,
+        .zeroMapCount = 1,
+    },
+};
 
-typedef struct {
-    const char *identifier;
-    const char *machine;
-    const char *build;
-    // Runtime-sealed public API surface for this exact profile.
-    uint64_t capabilities;
-
-    // The disclosure validates its exact kernelcache against the running
-    // build, then this profile independently seals the expected static base.
-    uint64_t staticKernelBase;
-    uint64_t imageSize;
-    uint64_t traceRingBase;
-    uint64_t traceRingCounter;
-    uint64_t scratchBase;
-    uint64_t scratchSize;
-    uint64_t textExecBase;
-    uint64_t textExecProbeSize;
-    uint64_t hostVMInfo64ControlBase;
-    uint64_t hostVMInfo64DataBase;
-    size_t hostVMInfo64Size;
-    // Exact-build host_statistics64 cache record used for bounded bulk
-    // copyout. Zero disables the cache-pointer backend for that profile.
-    uint64_t bulkReadControlBase;
-    uint64_t bulkReadDataBase;
-    uint32_t bulkReadFlavor;
-    uint32_t bulkReadCount;
-    // A second frozen cache observes bulkReadControlBase+0x18 as data. This
-    // acknowledges each primary-pointer store before it can be dereferenced.
-    uint64_t bulkReadAckControlBase;
-    uint64_t bulkReadAckDataBase;
-    uint32_t bulkReadAckFlavor;
-    uint32_t bulkReadAckCount;
-    // Optional base of the post-parser {auxiliary, read-envelope} pointer
-    // pair.  Zero means the target's caller uses the legacy pair below.
-    uint32_t readPostObjectLinkOffset;
-    uint32_t readSinkLowPlane;
-    uint32_t readSinkHighPlane;
-    uint32_t hwxCPUSubtype;
-
-    const char *readTemplate;
-    size_t readTemplateSize;
-    const char *readTemplateSHA256;
-    const char *writeTemplate;
-    size_t writeTemplateSize;
-    const char *writeTemplateSHA256;
-    uint32_t writeLowPlane;
-    uint32_t writeHighPlane;
-    uint32_t exactBindVectorOffset;
-    const char *exactWriteTemplate;
-    size_t exactWriteTemplateSize;
-    const char *exactWriteTemplateSHA256;
-    const char *zeroTemplate;
-    size_t zeroTemplateSize;
-    const char *zeroTemplateSHA256;
-    uint32_t zeroMapCount;
-} KRWTargetProfile;
-
-FOUNDATION_EXPORT const KRWTargetProfile *_Nullable
-KRWTargetProfileFind(NSString *machine, NSString *build);
-
-FOUNDATION_EXPORT NSString *KRWTargetProfileName(const KRWTargetProfile *profile);
-
-NS_ASSUME_NONNULL_END
+const KRWTargetProfile *krw_target_profiles(size_t *count) {
+    if (count) *count = sizeof(kProfiles) / sizeof(kProfiles[0]);
+    return kProfiles;
+}
